@@ -13,6 +13,8 @@ jobs:
         with:
           gradle-version: '8.13'
       - run: unzip -q ./*.zip -d src
+              - run: pip install pillow
+      - run: python3 src/scripts/generate_icons.py
       - run: gradle -p "$(dirname "$(find src -name 'settings.gradle*' | head -n 1)")" assembleDebug
       - uses: actions/upload-artifact@v6
         with:
