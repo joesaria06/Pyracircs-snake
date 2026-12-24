@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1117">
+<title>Pyracircs snake</title>
+<style>
+  :root {
+    --bg: #0b1117;
+    --surface: #131c26;
+    --surface-2: #1b2735;
+    --border: #253445;
+    --text: #edf2f7;
+    --muted: #8b9bb0;
+    --accent: #38e596;
+    --accent-dim: #1ea86a;
+    --danger: #ff5c6c;
+    --gold: #ffcf4a;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at top, #12202d 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-width: 540px;
+    margin: 0 auto;
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+
+  header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 2px;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stats {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .pill {
+    background: rgba(19, 28, 38, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 5px 10px;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .pill .label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .pill .val {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--text);
+  }
+
+  .pill.score .val {
+    color: var(--accent);
+  }
+
+  .pill.best .val {
+    color: var(--gold);
+  }
+
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: rgba(19, 28, 38, 0.9);
+    color: var(--text);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    font-size: 15px;
+    transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .icon-btn:active {
+    transform: scale(0.92);
+    background: var(--surface-2);
+  }
+
+  .icon-btn.muted {
+    color: var(--muted);
+    opacity: 0.72;
+  }
+
+  #stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+  }
+
+  #board-wrap {
+    position: relative;
+    border-radius: 16px;
+    padding: 3px;
+    background: linear-gradient(145deg, #273c4f, #141f2a);
+    box-shadow:
+      0 14px 36px rgba(0, 0, 0, 0.45),
+      0 0 0 1px rgba(56, 229, 150, 0.08);
+    will-change: transform;
+  }
+
+  #board-wrap.shake {
+    animation: shake 0.28s ease-out;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-5px, 2px); }
+    40% { transform: translate(5px, -3px); }
+    60% { transform: translate(-3px, -2px); }
+    80% { transform: translate(3px, 2px); }
+  }
+
+  canvas {
+    display: block;
+    border-radius: 13px;
+    background: #0f1720;
+    touch-action: none;
+  }
+
+  #overlay {
+    position: absolute;
+    inset: 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 18px;
+    border-radius: 13px;
+    background: rgba(9, 14, 20, 0.80);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    text-align: center;
+    z-index: 5;
+  }
+
+  #overlay.hidden {
+    display: none;
+  }
+
+  .logo {
+    width: clamp(64px, 16vw, 88px);
+    height: clamp(64px, 16vw, 88px);
+    border-radius: 22%;
+    object-fit: cover;
+    box-shadow: 0 8px 24px rgba(56, 229, 150, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  .logo.hidden {
+    display: none;
+  }
+
+  .title {
+    margin: 0;
+    font-size: clamp(20px, 5.8vw, 27px);
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    background: linear-gradient(135deg, #7ef7bd 0%, #38e596 55%, #16b883 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .subtitle {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--muted);
+    max-width: 260px;
+  }
+
+  .summary {
+    display: flex;
+    gap: 12px;
+    margin: 2px 0;
+  }
+
+  .summary.hidden {
+    display: none;
+  }
+
+  .summary-box {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 12px;
+    padding: 8px 16px;
+    min-width: 84px;
+  }
+
+  .summary-box .k {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .summary-box .v {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .summary-box.new-best .v {
+    color: var(--gold);
+  }
+
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: 100%;
+    max-width: 248px;
+    margin-top: 2px;
+  }
+
+  .options.hidden {
+    display: none;
+  }
+
+  .seg {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 3px;
+    gap: 3px;
+  }
+
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .seg button.active {
+    background: var(--surface-2);
+    color: var(--text);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  }
+
+  .primary-btn {
+    margin-top: 6px;
+    border: 0;
+    border-radius: 999px;
+    padding: 12px 34px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #071911;
+    background: linear-gradient(135deg, #5ef2ad, #25cc80);
+    box-shadow: 0 6px 20px rgba(56, 229, 150, 0.32);
+    cursor: pointer;
+    transition: transform 0.08s ease, filter 0.15s ease;
+  }
+
+  .primary-btn:active {
+    transform: scale(0.95);
+    filter: brightness(0.95);
+  }
+
+  #pad {
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: repeat(3, clamp(54px, 16vw, 70px));
+    grid-template-rows: repeat(3, clamp(46px, 6.8dvh, 62px));
+    gap: 7px;
+    padding: 4px 0 2px;
+    touch-action: none;
+  }
+
+  #pad button {
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    background: linear-gradient(180deg, #1d2a38 0%, #141d28 100%);
+    color: #d6e2ee;
+    font: inherit;
+    font-size: 20px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.32);
+    transition: transform 0.06s ease, background 0.1s ease, border-color 0.1s ease;
+    touch-action: none;
+  }
+
+  #pad button.pressed,
+  #pad button:active {
+    transform: translateY(2px) scale(0.96);
+    background: #243547;
+    border-color: rgba(56, 229, 150, 0.55);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.32);
+  }
+
+  #pad .up    { grid-area: 1 / 2; }
+  #pad .left  { grid-area: 2 / 1; }
+  #pad .center {
+    grid-area: 2 / 2;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    background: #121a24;
+  }
+  #pad .right { grid-area: 2 / 3; }
+  #pad .down  { grid-area: 3 / 2; }
+
+  .hint {
+    font-size: 11px;
+    color: #697b91;
+    text-align: center;
+    flex-shrink: 0;
+    line-height: 1;
+    padding-bottom: 1px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="stats">
+      <div class="pill score">
+        <span class="label">Score</span>
+        <span class="val" id="scoreVal">0</span>
+      </div>
+      <div class="pill best">
+        <span class="label">Best</span>
+        <span class="val" id="bestVal">0</span>
+      </div>
+    </div>
+    <div class="tools">
+      <button class="icon-btn" id="modeBadge" title="Mode" aria-label="Toggle mode">🧱</button>
+      <button class="icon-btn" id="soundBtn" title="Sound" aria-label="Toggle sound">🔊</button>
+      <button class="icon-btn" id="pauseBtn" title="Pause" aria-label="Pause game">II</button>
+    </div>
+  </header>
+
+  <div id="stage">
+    <div id="board-wrap">
+      <canvas id="c"></canvas>
+      <div id="overlay">
+        <img class="logo" id="ovLogo" src="logo.jpg" alt="Pyracircs snake logo">
+        <h1 class="title" id="ovTitle">PYRACIRCS SNAKE</h1>
+        <p class="subtitle" id="ovSub">Swipe on the board or tap the D-pad.<br>Golden berries give +3 points!</p>
+
+        <div class="summary hidden" id="ovSummary">
+          <div class="summary-box">
+            <div class="k">Score</div>
+            <div class="v" id="sumScore">0</div>
+          </div>
+          <div class="summary-box" id="sumBestBox">
+            <div class="k" id="sumBestLabel">Best</div>
+            <div class="v" id="sumBest">0</div>
+          </div>
+        </div>
+
+        <div class="options" id="ovOptions">
+          <div class="seg" id="modeSeg" role="group" aria-label="Wall mode">
+            <button data-mode="walls" class="active">Walls</button>
+            <button data-mode="wrap">Wrap</button>
+          </div>
+          <div class="seg" id="speedSeg" role="group" aria-label="Speed">
+            <button data-speed="slow">Chill</button>
+            <button data-speed="normal" class="active">Normal</button>
+            <button data-speed="fast">Fast</button>
+          </div>
+        </div>
+
+        <button class="primary-btn" id="ovBtn">PLAY</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pad" aria-label="Directional pad">
+    <button class="up" data-dir="up" aria-label="Up">▲</button>
+    <button class="left" data-dir="left" aria-label="Left">◀</button>
+    <button class="center" id="padPause" aria-label="Pause or resume">II</button>
+    <button class="right" data-dir="right" aria-label="Right">▶</button>
+    <button class="down" data-dir="down" aria-label="Down">▼</button>
+  </div>
+  <div class="hint" id="hint">Swipe board · D-pad · Arrows / WASD</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const GRID = 18;
+  const SPEEDS = {
+    slow:   { base: 205, min: 105, step: 3.5 },
+    normal: { base: 162, min: 72,  step: 4.0 },
+    fast:   { base: 122, min: 56,  step: 3.2 }
+  };
+  const DIRS = {
+    up:    { x: 0,  y: -1 },
+    down:  { x: 0,  y:  1 },
+    left:  { x: -1, y:  0 },
+    right: { x: 1,  y:  0 }
+  };
+  const BONUS_EVERY = 5;
+  const BONUS_LIFETIME = 7500; // ms
+
+  // Safe storage helpers
+  function loadStore(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v === null ? fallback : v;
+    } catch (_) {
+      return fallback;
+    }
+  }
+  function saveStore(key, value) {
+    try { localStorage.setItem(key, String(value)); } catch (_) {}
+  }
+
+  // DOM refs
+  const stage = document.getElementById('stage');
+  const boardWrap = document.getElementById('board-wrap');
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const scoreVal = document.getElementById('scoreVal');
+  const bestVal = document.getElementById('bestVal');
+  const modeBadge = document.getElementById('modeBadge');
+  const soundBtn = document.getElementById('soundBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const pad = document.getElementById('pad');
+  const padPause = document.getElementById('padPause');
+  const overlay = document.getElementById('overlay');
+  const ovLogo = document.getElementById('ovLogo');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovSub = document.getElementById('ovSub');
+  const ovSummary = document.getElementById('ovSummary');
+  const sumScore = document.getElementById('sumScore');
+  const sumBest = document.getElementById('sumBest');
+  const sumBestBox = document.getElementById('sumBestBox');
+  const sumBestLabel = document.getElementById('sumBestLabel');
+  const ovOptions = document.getElementById('ovOptions');
+  const ovBtn = document.getElementById('ovBtn');
+  const modeSeg = document.getElementById('modeSeg');
+  const speedSeg = document.getElementById('speedSeg');
+  const hint = document.getElementById('hint');
+
+  // Settings
+  let mode = loadStore('snake_mode', 'walls') === 'wrap' ? 'wrap' : 'walls';
+  let speedKey = ['slow', 'normal', 'fast'].includes(loadStore('snake_speed', 'normal'))
+    ? loadStore('snake_speed', 'normal')
+    : 'normal';
+  let soundOn = loadStore('snake_sound', '1') !== '0';
+
+  function bestKey() {
+    return 'snake_best_' + mode + '_' + speedKey;
+  }
+
+  function getBest() {
+    return Math.max(0, parseInt(loadStore(bestKey(), '0'), 10) || 0);
+  }
+
+  function setBest(n) {
+    saveStore(bestKey(), n);
+  }
+
+  // Audio (procedural Web Audio API)
+  let audioCtx = null;
+  function unlockAudio() {
+    if (!soundOn) return;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, endFreq, dur, type, vol) {
+    if (!soundOn || !audioCtx) return;
+    try {
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      if (endFreq && endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+      }
+      gain.gain.setValueAtTime(vol || 0.12, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    } catch (_) {}
+  }
+
+  function sfxEat() {
+    playTone(460, 760, 0.09, 'triangle', 0.14);
+  }
+  function sfxBonus() {
+    playTone(587, 880, 0.11, 'triangle', 0.14);
+    setTimeout(() => playTone(880, 1175, 0.14, 'sine', 0.12), 70);
+  }
+  function sfxCrash() {
+    playTone(170, 58, 0.28, 'sawtooth', 0.13);
+  }
+  function sfxClick() {
+    playTone(340, 290, 0.04, 'sine', 0.05);
+  }
+
+  function haptic(ms) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(ms);
+    } catch (_) {}
+  }
+
+  // Game state
+  let dpr = 1;
+  let cell = 20;
+  let snake = [];
+  let prevSnake = [];
+  let dir = { x: 1, y: 0 };
+  let dirQueue = [];
+  let food = null;
+  let bonus = null;
+  let foodsEaten = 0;
+  let score = 0;
+  let best = getBest();
+  let stepMs = SPEEDS[speedKey].base;
+  let acc = 0;
+  let lastTime = 0;
+  let state = 'ready'; // ready | playing | paused | over
+  let particles = [];
+  let popups = [];
+  let rafId = 0;
+  let animTime = 0;
+
+  function syncUI() {
+    best = getBest();
+    bestVal.textContent = best;
+    modeBadge.textContent = mode === 'wrap' ? '🌀' : '🧱';
+    modeBadge.title = mode === 'wrap' ? 'Wrap mode (no walls)' : 'Classic mode (walls kill)';
+    soundBtn.textContent = soundOn ? '🔊' : '🔇';
+    soundBtn.classList.toggle('muted', !soundOn);
+
+    modeSeg.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === mode);
+    });
+    speedSeg.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active', b.dataset.speed === speedKey);
+    });
+
+    const isPaused = state === 'paused';
+    pauseBtn.textContent = isPaused ? '▶' : 'II';
+    padPause.textContent = isPaused ? '▶' : 'II';
+  }
+
+  function resize() {
+    const sr = stage.getBoundingClientRect();
+    const availW = Math.max(120, sr.width - 8);
+    const availH = Math.max(120, sr.height - 8);
+    const cssSize = Math.floor(Math.min(availW, availH, 500));
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+    canvas.style.width = cssSize + 'px';
+    canvas.style.height = cssSize + 'px';
+
+    const px = Math.max(1, Math.round(cssSize * dpr));
+    if (canvas.width !== px || canvas.height !== px) {
+      canvas.width = px;
+      canvas.height = px;
+    }
+    cell = canvas.width / GRID;
+    render(state === 'playing' ? Math.min(acc / stepMs, 1) : 1);
+  }
+
+  function cloneSnake(arr) {
+    return arr.map(s => ({ x: s.x, y: s.y }));
+  }
+
+  function randomFreeCell(exclude) {
+    const occupied = new Set();
+    for (const s of snake) occupied.add(s.x + ',' + s.y);
+    if (exclude) occupied.add(exclude.x + ',' + exclude.y);
+    const free = [];
+    for (let y = 0; y < GRID; y++) {
+      for (let x = 0; x < GRID; x++) {
+        if (!occupied.has(x + ',' + y)) free.push({ x, y });
+      }
+    }
+    return free.length ? free[Math.floor(Math.random() * free.length)] : null;
+  }
+
+  function resetGame() {
+    const mid = Math.floor(GRID / 2);
+    snake = [
+      { x: mid, y: mid },
+      { x: mid - 1, y: mid },
+      { x: mid - 2, y: mid }
+    ];
+    prevSnake = cloneSnake(snake);
+    dir = { x: 1, y: 0 };
+    dirQueue = [];
+    score = 0;
+    foodsEaten = 0;
+    bonus = null;
+    particles = [];
+    popups = [];
+    stepMs = SPEEDS[speedKey].base;
+    acc = 0;
+    scoreVal.textContent = '0';
+    food = randomFreeCell(null);
+    boardWrap.classList.remove('shake');
+    syncUI();
+    render(1);
+  }
+
+  function spawnParticles(gx, gy, color, count) {
+    const cx = (gx + 0.5) * cell;
+    const cy = (gy + 0.5) * cell;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (0.8 + Math.random() * 2.1) * (cell * 0.085);
+      particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: 1,
+        decay: 0.028 + Math.random() * 0.025,
+        r: cell * (0.07 + Math.random() * 0.09),
+        color
+      });
+    }
+  }
+
+  function spawnPopup(gx, gy, text, color) {
+    popups.push({
+      x: (gx + 0.5) * cell,
+      y: (gy + 0.35) * cell,
+      text,
+      color,
+      life: 1
+    });
+  }
+
+  function queueDir(dx, dy) {
+    if (state !== 'playing') return;
+    const last = dirQueue.length ? dirQueue[dirQueue.length - 1] : dir;
+    if (last.x === -dx && last.y === -dy) return;
+    if (last.x === dx && last.y === dy) return;
+    if (dirQueue.length < 2) {
+      dirQueue.push({ x: dx, y: dy });
+    } else {
+      // replace second queued move if player flicks quickly
+      const first = dirQueue[0];
+      if (first.x !== -dx || first.y !== -dy) {
+        dirQueue[1] = { x: dx, y: dy };
+      }
+    }
+  }
+
+  function updateEffects(dt) {
+    const scale = dt / 16.67;
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * scale;
+      p.y += p.vy * scale;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
+      p.life -= p.decay * scale;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const p = popups[i];
+      p.y -= cell * 0.03 * scale;
+      p.life -= 0.026 * scale;
+      if (p.life <= 0) popups.splice(i, 1);
+    }
+    if (bonus) {
+      bonus.remaining -= dt;
+      if (bonus.remaining <= 0) bonus = null;
+    }
+  }
+
+  function step() {
+    prevSnake = cloneSnake(snake);
+    if (dirQueue.length) {
+      dir = dirQueue.shift();
+    }
+
+    let nx = snake[0].x + dir.x;
+    let ny = snake[0].y + dir.y;
+
+    if (mode === 'wrap') {
+      if (nx < 0) nx = GRID - 1;
+      else if (nx >= GRID) nx = 0;
+      if (ny < 0) ny = GRID - 1;
+      else if (ny >= GRID) ny = 0;
+    } else if (nx < 0 || ny < 0 || nx >= GRID || ny >= GRID) {
+      return finishGame(false);
+    }
+
+    const ateFood = food && nx === food.x && ny === food.y;
+    const ateBonus = bonus && nx === bonus.x && ny === bonus.y;
+    const grow = ateFood || ateBonus;
+
+    // Self collision (tail vacates unless growing)
+    const limit = grow ? snake.length : snake.length - 1;
+    for (let i = 0; i < limit; i++) {
+      if (snake[i].x === nx && snake[i].y === ny) {
+        return finishGame(false);
+      }
+    }
+
+    snake.unshift({ x: nx, y: ny });
+
+    if (ateFood) {
+      foodsEaten++;
+      score += 1;
+      scoreVal.textContent = score;
+      const cfg = SPEEDS[speedKey];
+      stepMs = Math.max(cfg.min, stepMs - cfg.step);
+      spawnParticles(nx, ny, '#ff5c6c', 12);
+      spawnPopup(nx, ny, '+1', '#7ef7bd');
+      sfxEat();
+      haptic(12);
+      food = randomFreeCell(bonus);
+
+      if (!bonus && foodsEaten % BONUS_EVERY === 0) {
+        const spot = randomFreeCell(food);
+        if (spot) {
+          bonus = { x: spot.x, y: spot.y, remaining: BONUS_LIFETIME };
+        }
+      }
+      if (!food) return finishGame(true);
+    } else if (ateBonus) {
+      score += 3;
+      scoreVal.textContent = score;
+      spawnParticles(nx, ny, '#ffcf4a', 18);
+      spawnPopup(nx, ny, '+3', '#ffcf4a');
+      sfxBonus();
+      haptic([14, 24, 14]);
+      bonus = null;
+    } else {
+      snake.pop();
+    }
+  }
+
+  function finishGame(won) {
+    state = 'over';
+    if (!won) {
+      sfxCrash();
+      haptic([35, 30, 50]);
+      boardWrap.classList.remove('shake');
+      void boardWrap.offsetWidth;
+      boardWrap.classList.add('shake');
+    } else {
+      sfxBonus();
+      haptic([20, 30, 20, 30, 40]);
+    }
+
+    let isNewBest = false;
+    if (score > best) {
+      best = score;
+      setBest(best);
+      isNewBest = true;
+    }
+    bestVal.textContent = best;
+
+    ovLogo.classList.add('hidden');
+    ovTitle.textContent = won ? 'PERFECT!' : 'GAME OVER';
+    ovSub.textContent = won
+      ? 'You filled the entire board!'
+      : (isNewBest ? 'New personal best!' : 'Try another run.');
+    sumScore.textContent = score;
+    sumBest.textContent = best;
+    sumBestLabel.textContent = isNewBest ? 'New Best' : 'Best';
+    sumBestBox.classList.toggle('new-best', isNewBest);
+    ovSummary.classList.remove('hidden');
+    ovOptions.classList.remove('hidden');
+    ovBtn.textContent = won ? 'PLAY AGAIN' : 'RETRY';
+    hint.textContent = (mode === 'wrap' ? 'Wrap' : 'Walls') + ' · ' + speedKey.charAt(0).toUpperCase() + speedKey.slice(1);
+    overlay.classList.remove('hidden');
+    syncUI();
+    render(1);
+  }
+
+  function startGame() {
+    unlockAudio();
+    sfxClick();
+    resetGame();
+    state = 'playing';
+    overlay.classList.add('hidden');
+    ovSummary.classList.add('hidden');
+    hint.textContent = (mode === 'wrap' ? 'Wrap' : 'Walls') + ' · ' + speedKey.charAt(0).toUpperCase() + speedKey.slice(1);
+    syncUI();
+    lastTime = performance.now();
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function togglePause() {
+    if (state === 'playing') {
+      state = 'paused';
+      ovLogo.classList.add('hidden');
+      ovTitle.textContent = 'PAUSED';
+      ovSub.textContent = 'Tap resume whenever you are ready.';
+      ovSummary.classList.add('hidden');
+      ovOptions.classList.add('hidden');
+      ovBtn.textContent = 'RESUME';
+      overlay.classList.remove('hidden');
+      syncUI();
+      sfxClick();
+    } else if (state === 'paused') {
+      unlockAudio();
+      state = 'playing';
+      overlay.classList.add('hidden');
+      syncUI();
+      sfxClick();
+      lastTime = performance.now();
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function loop(now) {
+    if (state !== 'playing') return;
+    const dt = Math.min(now - lastTime, 100);
+    lastTime = now;
+    animTime += dt;
+    acc += dt;
+
+    while (acc >= stepMs && state === 'playing') {
+      acc -= stepMs;
+      step();
+    }
+
+    updateEffects(dt);
+    const alpha = state === 'playing' ? Math.min(acc / stepMs, 1) : 1;
+    render(alpha);
+
+    if (state === 'playing') {
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  // Rendering helpers
+  function roundRectPath(x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function lerpCoord(a, b, t) {
+    // Avoid streaking across the board when wrapping through a wall
+    if (Math.abs(b - a) > 1.5) return b;
+    return a + (b - a) * t;
+  }
+
+  function render(alpha) {
+    const W = canvas.width;
+    const H = canvas.height;
+    if (!W || !cell) return;
+
+    // Subtle checkerboard board
+    for (let y = 0; y < GRID; y++) {
+      for (let x = 0; x < GRID; x++) {
+        ctx.fillStyle = ((x + y) & 1) ? '#121b25' : '#0f1720';
+        ctx.fillRect(x * cell, y * cell, cell + 0.5, cell + 0.5);
+      }
+    }
+
+    // Wrap-mode dashed border indicator inside board edge
+    if (mode === 'wrap') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 229, 150, 0.25)';
+      ctx.lineWidth = Math.max(2, cell * 0.08);
+      ctx.setLineDash([cell * 0.35, cell * 0.35]);
+      ctx.strokeRect(2, 2, W - 4, H - 4);
+      ctx.restore();
+    }
+
+    // Red apple food
+    if (food) {
+      const pulse = 1 + Math.sin(animTime * 0.007) * 0.06;
+      const fx = (food.x + 0.5) * cell;
+      const fy = (food.y + 0.5) * cell;
+      const r = cell * 0.34 * pulse;
+
+      // Soft glow
+      const glow = ctx.createRadialGradient(fx, fy, r * 0.2, fx, fy, r * 1.9);
+      glow.addColorStop(0, 'rgba(255, 92, 108, 0.38)');
+      glow.addColorStop(1, 'rgba(255, 92, 108, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(fx, fy, r * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Apple body
+      ctx.fillStyle = '#ff4f62';
+      ctx.beginPath();
+      ctx.arc(fx, fy + r * 0.06, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Specular shine
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.beginPath();
+      ctx.arc(fx - r * 0.28, fy - r * 0.22, r * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny leaf
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.ellipse(fx + r * 0.25, fy - r * 0.82, r * 0.34, r * 0.16, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Golden bonus berry with timer arc
+    if (bonus) {
+      const ratio = Math.max(0, bonus.remaining / BONUS_LIFETIME);
+      const pulse = 1 + Math.sin(animTime * 0.014) * 0.09;
+      const bx = (bonus.x + 0.5) * cell;
+      const by = (bonus.y + 0.5) * cell;
+      const r = cell * 0.33 * pulse;
+
+      const glow = ctx.createRadialGradient(bx, by, r * 0.2, bx, by, r * 2.1);
+      glow.addColorStop(0, 'rgba(255, 207, 74, 0.45)');
+      glow.addColorStop(1, 'rgba(255, 207, 74, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(bx, by, r * 2.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Timer ring
+      ctx.strokeStyle = 'rgba(255, 207, 74, 0.8)';
+      ctx.lineWidth = Math.max(2, cell * 0.08);
+      ctx.beginPath();
+      ctx.arc(bx, by, cell * 0.46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+      ctx.stroke();
+
+      // Diamond / golden berry
+      ctx.fillStyle = '#ffcf4a';
+      ctx.beginPath();
+      ctx.moveTo(bx, by - r * 1.05);
+      ctx.lineTo(bx + r * 0.95, by);
+      ctx.lineTo(bx, by + r * 1.05);
+      ctx.lineTo(bx - r * 0.95, by);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.beginPath();
+      ctx.arc(bx - r * 0.2, by - r * 0.22, r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Snake interpolated positions
+    const pts = [];
+    for (let i = 0; i < snake.length; i++) {
+      const curr = snake[i];
+      const prev = prevSnake[Math.min(i, prevSnake.length - 1)] || curr;
+      pts.push({
+        x: lerpCoord(prev.x, curr.x, alpha),
+        y: lerpCoord(prev.y, curr.y, alpha)
+      });
+    }
+
+    // Draw smooth connecting capsules between consecutive segments
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = pts.length - 1; i > 0; i--) {
+      const a = pts[i];
+      const b = pts[i - 1];
+      if (Math.abs(a.x - b.x) > 1.5 || Math.abs(a.y - b.y) > 1.5) continue;
+      const t = pts.length > 1 ? i / (pts.length - 1) : 0;
+      const r = Math.round(56 - t * 38);
+      const g = Math.round(229 - t * 92);
+      const bl = Math.round(150 - t * 52);
+      ctx.strokeStyle = 'rgb(' + r + ',' + g + ',' + bl + ')';
+      ctx.lineWidth = cell * (0.82 - t * 0.14);
+      ctx.beginPath();
+      ctx.moveTo((a.x + 0.5) * cell, (a.y + 0.5) * cell);
+      ctx.lineTo((b.x + 0.5) * cell, (b.y + 0.5) * cell);
+      ctx.stroke();
+    }
+
+    // Draw rounded segments (ensures crisp wrap edges & tail tip)
+    for (let i = pts.length - 1; i >= 0; i--) {
+      const p = pts[i];
+      const t = pts.length > 1 ? i / (pts.length - 1) : 0;
+      const rad = i === 0 ? cell * 0.44 : cell * (0.41 - t * 0.07);
+      const cx = (p.x + 0.5) * cell;
+      const cy = (p.y + 0.5) * cell;
+
+      if (i === 0) {
+        ctx.fillStyle = state === 'over' ? '#62d9a0' : '#4af0a4';
+      } else {
+        const r = Math.round(56 - t * 38);
+        const g = Math.round(229 - t * 92);
+        const bl = Math.round(150 - t * 52);
+        ctx.fillStyle = 'rgb(' + r + ',' + g + ',' + bl + ')';
+      }
+
+      if (i === 0) {
+        roundRectPath(cx - rad, cy - rad, rad * 2, rad * 2, rad * 0.78);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Eyes & occasional tongue on head
+    if (pts.length) {
+      const h = pts[0];
+      const hx = (h.x + 0.5) * cell;
+      const hy = (h.y + 0.5) * cell;
+
+      // Tiny tongue flicker when close to food
+      if (state === 'playing' && food) {
+        const dist = Math.abs(snake[0].x - food.x) + Math.abs(snake[0].y - food.y);
+        if (dist <= 3 && Math.sin(animTime * 0.03) > 0.15) {
+          const tx = hx + dir.x * cell * 0.62;
+          const ty = hy + dir.y * cell * 0.62;
+          ctx.strokeStyle = '#ff5c6c';
+          ctx.lineWidth = Math.max(1.5, cell * 0.06);
+          ctx.beginPath();
+          ctx.moveTo(hx + dir.x * cell * 0.36, hy + dir.y * cell * 0.36);
+          ctx.lineTo(tx, ty);
+          ctx.stroke();
+        }
+      }
+
+      const ex = dir.x * cell * 0.16;
+      const ey = dir.y * cell * 0.16;
+      const ox = dir.x !== 0 ? 0 : cell * 0.18;
+      const oy = dir.y !== 0 ? 0 : cell * 0.18;
+
+      if (state === 'over') {
+        // X eyes on game over
+        ctx.strokeStyle = '#091510';
+        ctx.lineWidth = Math.max(1.6, cell * 0.07);
+        const s = cell * 0.08;
+        [[hx + ex + ox, hy + ey + oy], [hx + ex - ox, hy + ey - oy]].forEach(([px, py]) => {
+          ctx.beginPath();
+          ctx.moveTo(px - s, py - s); ctx.lineTo(px + s, py + s);
+          ctx.moveTo(px + s, py - s); ctx.lineTo(px - s, py + s);
+          ctx.stroke();
+        });
+      } else {
+        // Crisp white eye sclera + dark pupils
+        [[hx + ex + ox, hy + ey + oy], [hx + ex - ox, hy + ey - oy]].forEach(([px, py]) => {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(px, py, cell * 0.105, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#091510';
+          ctx.beginPath();
+          ctx.arc(px + dir.x * cell * 0.032, py + dir.y * cell * 0.032, cell * 0.056, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+    }
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating score popups
+    if (popups.length) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '800 ' + Math.round(cell * 0.62) + 'px system-ui, sans-serif';
+      for (const p of popups) {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = '#091118';
+        ctx.fillText(p.text, p.x + 1, p.y + 1.5);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x, p.y);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // ---- Controls & Events ----
+  pad.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('button[data-dir]');
+    if (!btn) return;
+    e.preventDefault();
+    unlockAudio();
+    const d = DIRS[btn.dataset.dir];
+    queueDir(d.x, d.y);
+    btn.classList.add('pressed');
+    haptic(6);
+    setTimeout(() => btn.classList.remove('pressed'), 110);
+  });
+
+  padPause.addEventListener('click', (e) => {
+    e.preventDefault();
+    togglePause();
+  });
+
+  pauseBtn.addEventListener('click', () => {
+    togglePause();
+  });
+
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    saveStore('snake_sound', soundOn ? '1' : '0');
+    if (soundOn) { unlockAudio(); sfxClick(); }
+    syncUI();
+  });
+
+  modeBadge.addEventListener('click', () => {
+    if (state === 'playing') return;
+    mode = mode === 'walls' ? 'wrap' : 'walls';
+    saveStore('snake_mode', mode);
+    unlockAudio();
+    sfxClick();
+    syncUI();
+    render(1);
+  });
+
+  modeSeg.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mode]');
+    if (!btn) return;
+    mode = btn.dataset.mode;
+    saveStore('snake_mode', mode);
+    unlockAudio();
+    sfxClick();
+    syncUI();
+    render(1);
+  });
+
+  speedSeg.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-speed]');
+    if (!btn) return;
+    speedKey = btn.dataset.speed;
+    saveStore('snake_speed', speedKey);
+    unlockAudio();
+    sfxClick();
+    syncUI();
+  });
+
+  ovBtn.addEventListener('click', () => {
+    if (state === 'paused') togglePause();
+    else startGame();
+  });
+
+  // Responsive continuous swipe on the board
+  let activePointer = null;
+  let sx = 0, sy = 0;
+  const SWIPE_THRESHOLD = 20;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (state !== 'playing') return;
+    unlockAudio();
+    activePointer = e.pointerId;
+    sx = e.clientX;
+    sy = e.clientY;
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (activePointer !== e.pointerId || state !== 'playing') return;
+    const dx = e.clientX - sx;
+    const dy = e.clientY - sy;
+    if (Math.abs(dx) < SWIPE_THRESHOLD && Math.abs(dy) < SWIPE_THRESHOLD) return;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      queueDir(dx > 0 ? 1 : -1, 0);
+    } else {
+      queueDir(0, dy > 0 ? 1 : -1);
+    }
+    // Reset origin so continuous dragging steers smoothly
+    sx = e.clientX;
+    sy = e.clientY;
+  });
+
+  function endSwipe(e) {
+    if (activePointer === e.pointerId) {
+      activePointer = null;
+    }
+  }
+  canvas.addEventListener('pointerup', endSwipe);
+  canvas.addEventListener('pointercancel', endSwipe);
+
+  // Keyboard support (hardware keyboard / desktop)
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'arrowup' || k === 'w') { queueDir(0, -1); e.preventDefault(); }
+    else if (k === 'arrowdown' || k === 's') { queueDir(0, 1); e.preventDefault(); }
+    else if (k === 'arrowleft' || k === 'a') { queueDir(-1, 0); e.preventDefault(); }
+    else if (k === 'arrowright' || k === 'd') { queueDir(1, 0); e.preventDefault(); }
+    else if (k === ' ' || k === 'p') { togglePause(); e.preventDefault(); }
+    else if (k === 'enter' && state !== 'playing') { ovBtn.click(); e.preventDefault(); }
+  });
+
+  // Auto-pause when app goes to background on Android
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state === 'playing') {
+      togglePause();
+    }
+  });
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+  if (window.ResizeObserver) {
+    new ResizeObserver(resize).observe(stage);
+  }
+
+  resetGame();
+  resize();
+})();
+</script>
+</body>
+</html>
